@@ -44,6 +44,21 @@ jobs:
           ssh -i ~/.ssh/id_lightsail -o BatchMode=yes -o ConnectTimeout=15 "ubuntu@${RUNTIME_HOST}" \
             "cd /opt/jacopopeca && sudo docker compose --env-file .env.production build app && sudo docker compose --env-file .env.production up -d --no-build app"
 
+      - name: Sync database schema (additive, db:push)
+        if: env.HAS_SSH_KEY == 'true'
+        continue-on-error: true
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_lightsail
+          chmod 600 ~/.ssh/id_lightsail
+          ssh-keyscan -H "$RUNTIME_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # db push senza --accept-data-loss: rifiuta modifiche distruttive.
+          ssh -i ~/.ssh/id_lightsail -o BatchMode=yes -o ConnectTimeout=15 "ubuntu@${RUNTIME_HOST}" \
+            "cd /opt/jacopopeca && sudo docker compose --env-file .env.production run --rm migrate sh -lc 'npm ci && npm run db:push'"
+
       - name: Notice when GitHub Secret is not configured
         if: env.HAS_SSH_KEY != 'true'
         run: |

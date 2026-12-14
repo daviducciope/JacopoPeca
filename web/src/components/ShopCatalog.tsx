@@ -3,6 +3,7 @@
 import { Suspense, useMemo, useState } from "react";
 import Image from "@/components/StoreImage";
 import Link from "next/link";
+import PhotoFx from "@/components/PhotoFx";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
@@ -689,7 +690,7 @@ function ShopCatalogContent({
                   }`}
                 >
                   {/* Image container with secondary hover crossfade */}
-                  <div className="relative aspect-3/4 overflow-hidden bg-[#181818]">
+                  <PhotoFx className="aspect-3/4 bg-[#181818]">
                     {thumb ? (
                       <>
                         <Image
@@ -726,33 +727,25 @@ function ShopCatalogContent({
                       </div>
                     )}
 
-                    {/* Top badges */}
-                    <div className="absolute left-2.5 right-2.5 top-2.5 flex items-start justify-between gap-2">
-                      <span className="border border-white/15 bg-black/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-sm">
-                        {product.categoryName}
-                      </span>
-                      {!product.inStock ? (
-                        <span className="bg-red-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow">
-                          Esaurito
-                        </span>
-                      ) : (
-                        <span className="border border-emerald-500/40 bg-black/80 px-2 py-1 text-[9px] font-bold uppercase tracking-widest text-emerald-400 backdrop-blur-sm">
-                          1/1 Disponibile
-                        </span>
-                      )}
-                    </div>
-
                     {/* Hover CTA bar */}
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-gradient-to-t from-black/95 via-black/80 to-transparent p-3 pt-8 transition-transform duration-300 group-hover:translate-y-0">
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-white">
                         Scopri il pezzo <ArrowUpRight size={14} className="text-red-500" />
                       </span>
                     </div>
-                  </div>
+                  </PhotoFx>
 
                   {/* Card body */}
                   <div className="flex flex-1 flex-col justify-between p-4">
                     <div>
+                      <p className="mb-1.5 flex flex-wrap items-center gap-x-2 text-[10px] font-semibold uppercase tracking-[0.18em]">
+                        <span className="text-white/55">{product.categoryName}</span>
+                        {!product.inStock ? (
+                          <span className="text-red-500">· Esaurito</span>
+                        ) : (
+                          <span className="text-emerald-400">· 1/1 Disponibile</span>
+                        )}
+                      </p>
                       <h2 className="font-display text-2xl leading-tight text-white transition group-hover:text-red-400 sm:text-[26px]">
                         {product.name}
                       </h2>
