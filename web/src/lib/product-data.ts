@@ -109,28 +109,51 @@ export type AdminDashboardData = {
   usingFallbackData: boolean;
 };
 
+const productRelationsBase = {
+  category: true,
+  images: {
+    orderBy: {
+      sortOrder: "asc",
+    },
+  },
+  variants: {
+    orderBy: {
+      size: "asc",
+    },
+  },
+} satisfies Prisma.ProductInclude;
+
 const productWithRelations = {
   include: {
-    category: true,
-    images: {
-      orderBy: {
-        sortOrder: "asc",
-      },
-    },
+    ...productRelationsBase,
     videos: {
       orderBy: {
         sortOrder: "asc",
       },
     },
-    variants: {
-      orderBy: {
-        size: "asc",
-      },
-    },
   },
 } satisfies Prisma.ProductDefaultArgs;
 
-type ProductWithRelations = Prisma.ProductGetPayload<typeof productWithRelations>;
+type ProductWithRelations = Omit<Prisma.ProductGetPayload<typeof productWithRelations>, "videos"> & {
+  videos?: Prisma.ProductVideoGetPayload<object>[];
+};
+
+// La tabella ProductVideo potrebbe non esistere ancora (migration non applicata):
+// in quel caso il sito continua a funzionare, solo senza video.
+const hasVideoTable = cache(async (): Promise<boolean> => {
+  if (!prisma) return false;
+  try {
+    await prisma.productVideo.count();
+    return true;
+  } catch (error) {
+    console.error("Tabella ProductVideo non disponibile: applicare db:push / migrate deploy.", error);
+    return false;
+  }
+});
+
+async function productRelations() {
+  return (await hasVideoTable()) ? productWithRelations : { include: productRelationsBase };
+}
 
 const adminImageSchema = z.object({
   url: z.string().trim().min(1, "Inserisci o carica almeno un'immagine."),
@@ -270,7 +293,7 @@ function toAppProduct(product: ProductWithRelations): AppProduct {
       sortOrder: image.sortOrder,
       isThumbnail: index === 0,
     })),
-    videos: product.videos.map((video, index) => ({
+    videos: (product.videos ?? []).map((video, index) => ({
       id: video.id,
       url: video.url,
       posterUrl: video.posterUrl,
@@ -319,7 +342,7 @@ const loadProductsFromDatabase = cache(async (includeArchived = false) => {
 
   try {
     const records = await prisma.product.findMany({
-      ...productWithRelations,
+      ...(await productRelations()),
       where: includeArchived ? undefined : { status: "ACTIVE" },
       orderBy: [{ featured: "desc" }, { sortOrder: "asc" }, { createdAt: "desc" }],
     });
@@ -604,7 +627,7 @@ function normalizeOptionalText(value: string | undefined) {
 async function mapSavedProduct(productId: string) {
   const db = requirePrisma();
   const record = await db.product.findUnique({
-    ...productWithRelations,
+    ...(await productRelations()),
     where: {
       id: productId,
     },
@@ -751,9 +774,7 @@ export async function createAdminProduct(input: AdminProductInput) {
       images: {
         create: buildImages(input),
       },
-      videos: {
-        create: buildVideos(input),
-      },
+      ...((await hasVideoTable()) ? { videos: { create: buildVideos(input) } } : {}),
       variants: {
         create: variants,
       },
@@ -784,10 +805,9 @@ export async function updateAdminProduct(productId: string, input: AdminProductI
         deleteMany: {},
         create: buildImages(input),
       },
-      videos: {
-        deleteMany: {},
-        create: buildVideos(input),
-      },
+      ...((await hasVideoTable())
+        ? { videos: { deleteMany: {}, create: buildVideos(input) } }
+        : {}),
       variants: {
         deleteMany: {},
         create: variants,

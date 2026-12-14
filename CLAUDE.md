@@ -63,7 +63,7 @@ Routes under `/admin` and `/api/admin` are protected by HTTP Basic Auth in `web/
 ### Admin: foto e video prodotto
 
 - `AdminProductsManager` ha un selettore **Con filtri / Originale** (persistito in `localStorage` `jp-admin-photo-mode`): "studio" usa `processPhonePhotoForWeb` (WebP 4:5), "originale" carica la foto senza ritocchi (solo HEIC/>12 MB convertite in JPG). Pulsanti "Scatta foto" (`capture`) e "Dalla galleria"; max 3 upload in parallelo.
-- Video: modello Prisma `ProductVideo` (url, posterUrl, sortOrder; migration `20261112100000_product_videos`), max 6 per prodotto, 300 MB (presign S3 con progress; fallback `/api/admin/uploads/direct` max 100 MB). La copertina è estratta dal browser. Mostrati in `ProductGallery`. Dopo il deploy applicare la migration (`prisma migrate deploy` / `db:push`).
+- Video: modello Prisma `ProductVideo` (url, posterUrl, sortOrder; migration `20261112100000_product_videos`), max 6 per prodotto, 300 MB (presign S3 con progress; fallback `/api/admin/uploads/direct` max 100 MB). La copertina è estratta dal browser. Mostrati in `ProductGallery`. Dopo il deploy applicare la migration (`prisma migrate deploy` / `db:push`). Se la tabella manca, `product-data.ts` (`hasVideoTable`) la ignora: catalogo e salvataggio funzionano, solo senza video (altrimenti l'admin mostrerebbe "Connessione al database non disponibile" e il sito userebbe il catalogo statico).
 
 ### Key Lib Files
 
