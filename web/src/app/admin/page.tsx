@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Image from "@/components/StoreImage";
 import Link from "next/link";
 
+import { Statistics } from "@/components/admin/Statistics";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { getAdminDashboardData } from "@/lib/product-data";
 
@@ -97,6 +98,8 @@ export default async function AdminPage() {
             </div>
           </div>
         </section>
+
+        <Statistics compact />
 
         {data.unfulfilledCount > 0 && (
           <section className="border border-amber-400/30 bg-amber-400/10 px-5 py-4 text-sm text-amber-50">

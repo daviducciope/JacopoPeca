@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { trackShop } from "@/lib/shop-events";
+import { useCookieConsent } from "@/lib/cookie-consent";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -36,6 +38,13 @@ export default function AddToCartButton({
   sizes,
 }: Props) {
   const { addItem } = useCart();
+  const { preferences } = useCookieConsent();
+  const viewed = useRef("");
+  useEffect(() => {
+    if (!preferences?.analytics || viewed.current === productId) return;
+    viewed.current = productId;
+    trackShop("view_item", [{ productId, name, priceCents, qty: 1 }]);
+  }, [productId, name, priceCents, preferences?.analytics]);
 
   const firstAvailableSize =
     sizes.find((s) => s.stock > 0)?.label ?? null;
@@ -66,6 +75,7 @@ export default function AddToCartButton({
       size: selectedSize,
       image,
     });
+    trackShop("add_to_cart", [{ productId, name, priceCents, qty: 1 }]);
     setAdded(true);
   }
 
