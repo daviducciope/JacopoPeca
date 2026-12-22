@@ -2,10 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { CartProvider } from "@/lib/cart";
 import { CookieConsentProvider } from "@/lib/cookie-consent";
-import CookieBanner from "@/components/CookieBanner";
-import GoogleAnalytics from "@/components/GoogleAnalytics";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
+import SiteFrame from "@/components/SiteFrame";
 import {
   brandDescription,
   defaultOgImage,
@@ -128,11 +125,7 @@ export default function RootLayout({
         />
         <CookieConsentProvider>
           <CartProvider>
-            <Navbar />
-            {children}
-            <Footer />
-            <CookieBanner />
-            <GoogleAnalytics />
+            <SiteFrame>{children}</SiteFrame>
           </CartProvider>
         </CookieConsentProvider>
       </body>

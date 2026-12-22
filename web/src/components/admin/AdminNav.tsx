@@ -79,8 +79,9 @@ export function AdminNav({
             </Link>
           )}
           <Link
-            href="/shop"
+            href="/shop/#jp-preview"
             target="_blank"
+            rel="noopener noreferrer"
             className="border border-white/20 bg-white/5 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-white/80 transition hover:bg-white/10 hover:text-white"
           >
             Vedi Negozio ↗

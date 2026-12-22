@@ -1,3 +1,4 @@
+import { isAdminPath, isPreview } from "./storefront-traffic";
 import { readStoredPreferences } from "./cookie-consent";
 type Item = {
   productId: string;
@@ -11,9 +12,9 @@ export function trackShop(
   items: Item[],
   transaction?: string,
 ) {
-  if (!readStoredPreferences()?.analytics || !items?.length) return;
+  if (!items?.length || !readStoredPreferences()?.analytics || isAdminPath(location.pathname) || isPreview()) return;
   const send = () => {
-    if (!readStoredPreferences()?.analytics) return;
+    if (!readStoredPreferences()?.analytics || isAdminPath(location.pathname) || isPreview()) return;
     const gtag = (window as Tracker).gtag;
     if (!gtag) return;
     const id = "jp-purchase-" + transaction;
