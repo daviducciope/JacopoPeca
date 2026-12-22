@@ -47,14 +47,15 @@ async function report(
   metrics: string[],
   options: object = {},
 ) {
-  // GA4 Realtime exposes page titles, while historical reports support paths.
+  // Admin and preview traffic is suppressed at collection. Only historical
+  // reports support the path filter for previously collected admin visits.
   const storefront = {
     notExpression: {
       filter: {
-        fieldName: live ? "unifiedScreenName" : "pagePath",
+        fieldName: "pagePath",
         stringFilter: {
           matchType: "FULL_REGEXP",
-          value: live ? "Dashboard Admin( .*|$)" : "/admin(/.*)?",
+          value: "/admin(/.*)?",
           caseSensitive: false,
         },
       },
@@ -77,7 +78,7 @@ async function report(
           }
         : {}),
       ...options,
-      dimensionFilter: existing
+      dimensionFilter: live ? undefined : existing
         ? { andGroup: { expressions: [storefront, existing] } }
         : storefront,
     }),
@@ -116,7 +117,7 @@ async function liveStats(ciphertext: string) {
     long: first(long)[0] ?? 0,
     views: first(long)[1] ?? 0,
     minutes,
-    pages,
+    pages: pages.filter(({ label }) => !/^Dashboard Admin\b/i.test(label)),
     cities,
     countries,
     devices,
