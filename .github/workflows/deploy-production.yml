@@ -44,9 +44,8 @@ jobs:
           ssh -i ~/.ssh/id_lightsail -o BatchMode=yes -o ConnectTimeout=15 "ubuntu@${RUNTIME_HOST}" \
             "cd /opt/jacopopeca && sudo docker compose --env-file .env.production build app && sudo docker compose --env-file .env.production up -d --no-build app"
 
-      - name: Sync database schema (additive, db:push)
+      - name: Sync database schema and verify AnalyticsGrant
         if: env.HAS_SSH_KEY == 'true'
-        continue-on-error: true
         env:
           SSH_PRIVATE_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
         run: |
@@ -55,9 +54,48 @@ jobs:
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_lightsail
           chmod 600 ~/.ssh/id_lightsail
           ssh-keyscan -H "$RUNTIME_HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          # db push senza --accept-data-loss: rifiuta modifiche distruttive.
-          ssh -i ~/.ssh/id_lightsail -o BatchMode=yes -o ConnectTimeout=15 "ubuntu@${RUNTIME_HOST}" \
-            "cd /opt/jacopopeca && sudo docker compose --env-file .env.production run --rm migrate sh -lc 'npm ci && npm run db:push'"
+          ssh -i ~/.ssh/id_lightsail -o BatchMode=yes -o ConnectTimeout=15 "ubuntu@${RUNTIME_HOST}" 'bash -se' <<'REMOTE'
+          cd /opt/jacopopeca
+          compose() { sudo docker compose --env-file .env.production "$@"; }
+          services=$(compose config --services)
+          if grep -qx migrate <<< "$services"; then
+            compose run --rm migrate sh -lc 'npm ci && npm run db:push'
+          else
+            # Managed DB deployments have no migrate container. Only install the OAuth table.
+            compose exec -T app node - <<'NODE'
+          const { Client } = require("pg");
+          const url = process.env.DATABASE_URL;
+          if (!url) throw new Error("Missing database configuration");
+          const ssl = url.includes("sslmode=require") || url.includes("rds.amazonaws.com") || url.includes(":15432/");
+          const db = new Client({
+            connectionString: url.replace(/[?&]sslmode=require/g, ""),
+            ...(ssl ? { ssl: { rejectUnauthorized: false } } : {}),
+            connectionTimeoutMillis: 10000,
+            statement_timeout: 15000,
+          });
+          async function migrate() {
+            await db.connect();
+            try {
+              await db.query("BEGIN");
+              await db.query(`CREATE TABLE IF NOT EXISTS "AnalyticsGrant" (
+                "id" TEXT PRIMARY KEY,
+                "ciphertext" TEXT NOT NULL,
+                "updatedAt" TIMESTAMP(3) NOT NULL
+              )`);
+              await db.query('SELECT "id", "ciphertext", "updatedAt" FROM "AnalyticsGrant" LIMIT 0');
+              await db.query("COMMIT");
+              console.log("AnalyticsGrant ready");
+            } finally {
+              await db.end();
+            }
+          }
+          migrate().catch((error) => {
+            console.error("AnalyticsGrant setup failed", error.code || "database error");
+            process.exitCode = 1;
+          });
+          NODE
+          fi
+          REMOTE
 
       - name: Notice when GitHub Secret is not configured
         if: env.HAS_SSH_KEY != 'true'

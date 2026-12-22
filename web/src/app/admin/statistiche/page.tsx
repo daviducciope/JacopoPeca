@@ -1,6 +1,8 @@
 import { AdminNav } from "@/components/admin/AdminNav";
 import { Statistics } from "@/components/admin/Statistics";
 
+export const dynamic = "force-dynamic";
+
 export default function StatisticsPage() {
   return (
     <div className="flex flex-1 flex-col">
