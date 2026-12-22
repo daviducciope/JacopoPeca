@@ -1,0 +1,91 @@
+name: Prepare GA4 certificate on Lightsail
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ga4-lightsail.yml']
+permissions:
+  contents: read
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Configure app and export public certificate only
+        env:
+          RUNTIME_HOST: ${{ secrets.JP_RUNTIME_HOST || '3.69.159.183' }}
+          SSH_PRIVATE_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_lightsail
+          chmod 600 ~/.ssh/id_lightsail
+          ssh-keyscan -H "$RUNTIME_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/id_lightsail -o BatchMode=yes -o ConnectTimeout=15 "ubuntu@$RUNTIME_HOST" 'sudo bash -se' <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          cd /opt/jacopopeca
+          test -f docker-compose.yml
+          test -f .env.production
+          if grep -Eq '^[[:space:]]*(export +)?GA4_(CLIENT_EMAIL|PROPERTY_ID|PRIVATE_KEY)=' .env.production; then
+            echo 'Existing GA4 configuration. Review before changing.' >&2
+            exit 1
+          fi
+          for file in compose.yaml compose.yml compose.override.yaml compose.override.yml docker-compose.override.yaml; do
+            if test -e "$file"; then echo 'Review existing compose configuration.' >&2; exit 1; fi
+          done
+
+          dir=/etc/jacopopeca-ga4
+          override=docker-compose.override.yml
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          cat > "$scratch/override" <<'YAML'
+          services:
+            app:
+              env_file:
+                - /etc/jacopopeca-ga4/runtime.env
+          YAML
+          if test -e "$override" && ! cmp -s "$scratch/override" "$override"; then
+            echo 'Preserving existing override.' >&2
+            exit 1
+          fi
+
+          if ! test -e "$dir"; then
+            openssl req -x509 -nodes -newkey rsa:2048 -sha256 -days 365 \
+              -subj '/CN=jacopo-analytics' -addext 'basicConstraints=critical,CA:FALSE' \
+              -keyout "$scratch/key" -out "$scratch/public.pem" 2>/dev/null
+            {
+              echo 'GA4_PROPERTY_ID=562879876'
+              echo 'GA4_CLIENT_EMAIL=jacopo-analytics@jacopo-peca.iam.gserviceaccount.com'
+              printf "GA4_PRIVATE_KEY='"
+              awk '{printf "%s\\n", $0}' "$scratch/key"
+              printf "'\n"
+            } > "$scratch/runtime.env"
+            install -d -m 700 "$dir"
+            install -m 600 "$scratch/runtime.env" "$scratch/public.pem" "$dir/"
+          fi
+          test -s "$dir/runtime.env"
+          openssl x509 -in "$dir/public.pem" -noout -checkend 86400
+          compose() { docker compose --env-file .env.production "$@"; }
+          compose -f docker-compose.yml -f "$scratch/override" config -q
+          if ! test -e "$override"; then
+            install -m 600 "$scratch/override" "$override"
+            trap 'rm -f "$override"' ERR
+          fi
+          compose config --format json | python3 -c '
+          import sys,json
+          services=json.load(sys.stdin)["services"]
+          env=services["app"]["environment"]
+          assert env.get("DATABASE_URL")
+          assert env.get("GA4_PROPERTY_ID")=="562879876"
+          assert env.get("GA4_CLIENT_EMAIL")=="jacopo-analytics@jacopo-peca.iam.gserviceaccount.com"
+          assert env["GA4_PRIVATE_KEY"].startswith("-----BEGIN PRIVATE KEY-----")
+          assert all("GA4_PRIVATE_KEY" not in (v.get("environment") or {}) for k,v in services.items() if k!="app")
+          '
+          trap - ERR
+          openssl x509 -in "$dir/public.pem" -noout -enddate -fingerprint -sha256
+          openssl x509 -in "$dir/public.pem" -outform PEM
+          REMOTE
