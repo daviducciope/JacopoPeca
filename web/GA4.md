@@ -9,6 +9,14 @@ La voce Statistiche apre /admin/statistiche/. La pagina e /api/admin/statistiche
 3. Impostare nel gestore dei segreti del runtime Next.js GA4_PROPERTY_ID (ID numerico della proprietà), GA4_CLIENT_EMAIL (client_email) e GA4_PRIVATE_KEY (private_key PEM, anche con newline escaped). Non inserire la chiave nel repository, nel browser o in variabili pubbliche.
 4. Riavviare il runtime e verificare da una finestra privata che la API senza login risponda 401. Aprire un prodotto accettando Statistiche, aggiungerlo al carrello e controllare il tempo reale da una seconda sessione admin. Verificare in ambiente di test un pagamento Stripe e il ritorno alla pagina di conferma.
 
+## Lightsail
+
+Per jacopopeca.com usare la proprietà 562879876 e il servizio jacopo-analytics@jacopo-peca.iam.gserviceaccount.com. Il workflow ga4-lightsail.yml crea /etc/jacopopeca-ga4/runtime.env e public.pem sul server. L'override Docker Compose associa runtime.env al solo servizio app. Evitare duplicati in .env.production. Conservare l'override nei deploy e proteggere i backup.
+
+Registrare solo public.pem in Google IAM come chiave pubblica dell'account di servizio. Verificare l'impronta SHA-256 nel log del workflow. Il primo certificato scade il 22 dicembre 2027 alle 12:12 UTC. Prima della scadenza preparare una nuova coppia sul server, registrare il nuovo certificato, aggiornare i file e ricreare app. Verificare le statistiche prima di rimuovere la vecchia chiave da IAM. Rieseguire il workflow riutilizza la coppia esistente.
+
+Il deploy deve avvenire dopo la preparazione del certificato per caricare la configurazione. Il solo deploy non conferma che Google abbia concesso l'accesso.
+
 ## Interpretazione
 
 - Le finestre mobili di 5 e 30 minuti contano utenti attivi, non connessioni aperte. Il grafico conta visualizzazioni. Le classifiche mostrano fino a 8 risultati.
