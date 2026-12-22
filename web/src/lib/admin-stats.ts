@@ -1,20 +1,19 @@
 import "server-only";
-import { sign } from "node:crypto";
+import { accessToken, digest, property, readGrant } from "./analytics-oauth";
 import { requirePrisma } from "./prisma";
 
 type Row = {
   dimensionValues?: { value: string }[];
   metricValues: { value: string }[];
 };
-const property = process.env.GA4_PROPERTY_ID;
-const email = process.env.GA4_CLIENT_EMAIL;
-const key = process.env.GA4_PRIVATE_KEY?.replace(/\\n/g, "\n");
 const cache = new Map<string, { until: number; value: Promise<unknown> }>();
 function memo<T>(
   id: string,
   seconds: number,
   read: () => Promise<T>,
 ): Promise<T> {
+  for (const [key, item] of cache)
+    if (item.until <= Date.now()) cache.delete(key);
   const old = cache.get(id);
   if (old && old.until > Date.now()) return old.value as Promise<T>;
   const value = read().catch((error) => {
@@ -41,42 +40,14 @@ async function post(
   if (!res.ok) throw Error("HTTP " + res.status);
   return res.json();
 }
-async function authorize(): Promise<string> {
-  const now = Math.floor(Date.now() / 1000);
-  const aud = "https://oauth2.googleapis.com/token";
-  const encode = (v: object) =>
-    Buffer.from(JSON.stringify(v)).toString("base64url");
-  const claims =
-    encode({ alg: "RS256", typ: "JWT" }) +
-    "." +
-    encode({
-      iss: email,
-      scope: "https://www.googleapis.com/auth/analytics.readonly",
-      aud,
-      iat: now,
-      exp: now + 3600,
-    });
-  const assertion =
-    claims +
-    "." +
-    sign("RSA-SHA256", Buffer.from(claims), key!).toString("base64url");
-  const data = await post(
-    aud,
-    new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion,
-    }),
-  );
-  if (!data.access_token) throw Error("OAuth");
-  return data.access_token;
-}
 async function report(
+  ciphertext: string,
   live: boolean,
   dimension: string,
   metrics: string[],
   options: object = {},
 ) {
-  const token = await memo("token", 3300, authorize);
+  const token = await accessToken(ciphertext);
   const data = await post(
     "https://analyticsdata.googleapis.com/v1beta/properties/" +
       property +
@@ -102,13 +73,13 @@ async function report(
 }
 const first = (rows: Awaited<ReturnType<typeof report>>) =>
   rows[0]?.values ?? [];
-async function liveStats() {
+async function liveStats(ciphertext: string) {
   const [short, long, minutes, pages, cities, countries, devices] =
     await Promise.all([
-      report(true, "", ["activeUsers"], {
+      report(ciphertext, true, "", ["activeUsers"], {
         minuteRanges: [{ startMinutesAgo: 4, endMinutesAgo: 0 }],
       }),
-      report(true, "", ["activeUsers", "screenPageViews"]),
+      report(ciphertext, true, "", ["activeUsers", "screenPageViews"]),
       ...[
         "minutesAgo",
         "unifiedScreenName",
@@ -116,7 +87,7 @@ async function liveStats() {
         "country",
         "deviceCategory",
       ].map((d) =>
-        report(true, d, [
+        report(ciphertext, true, d, [
           d === "minutesAgo" || d === "unifiedScreenName"
             ? "screenPageViews"
             : "activeUsers",
@@ -135,7 +106,7 @@ async function liveStats() {
     at: Date.now(),
   };
 }
-async function history(days: number) {
+async function history(ciphertext: string, days: number) {
   const range = (offset: number) => ({
     dateRanges: [
       {
@@ -151,11 +122,17 @@ async function history(days: number) {
     "averageSessionDuration",
   ];
   const [now, before, sources, products, events] = await Promise.all([
-    report(false, "", totals, range(0)),
-    report(false, "", totals, range(days)),
-    report(false, "sessionSource", ["sessions"], range(0)),
-    report(false, "itemName", ["itemsViewed", "itemsPurchased"], range(0)),
-    report(false, "eventName", ["sessions"], {
+    report(ciphertext, false, "", totals, range(0)),
+    report(ciphertext, false, "", totals, range(days)),
+    report(ciphertext, false, "sessionSource", ["sessions"], range(0)),
+    report(
+      ciphertext,
+      false,
+      "itemName",
+      ["itemsViewed", "itemsPurchased"],
+      range(0),
+    ),
+    report(ciphertext, false, "eventName", ["sessions"], {
       ...range(0),
       dimensionFilter: {
         filter: {
@@ -211,16 +188,29 @@ async function sales(days: number) {
   };
 }
 export async function statistics(days: number) {
-  const configured = Boolean(
-    email && key && property && /^\d+$/.test(property),
-  );
+  const grant = await readGrant().catch(() => undefined);
+  const configured = !!grant;
+  const id = grant ? digest(grant.ciphertext) : "";
   const [live, traffic, orders] = await Promise.all([
-    configured ? memo("live", 25, liveStats).catch(() => null) : null,
-    configured
-      ? memo("history" + days, 300, () => history(days)).catch(() => null)
+    grant
+      ? memo("live" + id, 25, () => liveStats(grant.ciphertext)).catch(
+          () => null,
+        )
+      : null,
+    grant
+      ? memo("history" + days + id, 300, () =>
+          history(grant.ciphertext, days),
+        ).catch(() => null)
       : null,
     memo("sales" + days, 25, () => sales(days)).catch(() => null),
   ]);
-  return { configured, live, traffic, orders };
+  return {
+    configured,
+    storageReady:
+      grant !== undefined && (process.env.GA4_PRIVATE_KEY?.length ?? 0) >= 64,
+    live,
+    traffic,
+    orders,
+  };
 }
 export type Stats = Awaited<ReturnType<typeof statistics>>;

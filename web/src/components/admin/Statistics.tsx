@@ -1,4 +1,5 @@
 "use client";
+import { AnalyticsConnection } from "./AnalyticsConnection";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Stats } from "@/lib/admin-stats";
@@ -145,6 +146,12 @@ function Reports({ days, compact }: { days: number; compact: boolean }) {
   const sessions = traffic?.now[1] ?? 0;
   return (
     <>
+      {!compact && (
+        <AnalyticsConnection
+          connected={data.configured}
+          ready={data.storageReady}
+        />
+      )}
       {!live && (
         <p className="text-sm text-amber-200">
           {data.configured

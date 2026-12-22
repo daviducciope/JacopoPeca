@@ -198,3 +198,10 @@ model CheckoutReservation {
   expiresAt DateTime
   @@index([state, expiresAt])
 }
+
+// OAuth grants are encrypted on the server. No token is exposed by the admin API.
+model AnalyticsGrant {
+  id String @id
+  ciphertext String
+  updatedAt DateTime @updatedAt
+}

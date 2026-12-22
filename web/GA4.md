@@ -1,21 +1,21 @@
 # Statistiche del negozio
 
-La voce Statistiche apre /admin/statistiche/. La pagina e /api/admin/statistiche/ usano il middleware di amministrazione esistente. Nessuna migrazione del database.
+## Collegare Google Analytics
 
-## Attivazione
+1. Nel progetto jacopo-peca abilitare Google Analytics Data API. Configurare il pubblico e il branding in Google Auth Platform. Usare un account dedicato con accesso in lettura alla sola proprietà 562879876. Lo scope analytics.readonly può coprire tutte le proprietà leggibili dall’account.
+2. Creare un client OAuth 2.0 di tipo Applicazione web e registrare esattamente https://jacopopeca.com/api/admin/analytics/oauth/ tra gli URI di reindirizzamento autorizzati. Scaricare il JSON del client e conservarlo in un gestore di segreti. Non usare il file di un account di servizio.
+3. Accedere su https://jacopopeca.com/admin/statistiche/ e selezionare il JSON. Premere Collega Google Analytics e completare il consenso nello stesso browser. Se il pubblico è esterno e in modalità di test, aggiungere prima l’utente di prova e prevedere una nuova autorizzazione alla scadenza.
+4. Verificare che il tag G-5WD119X4KZ sia associato al dominio, accettare Statistiche da una sessione separata e confrontare il report in tempo reale con l’admin. Scollega elimina il collegamento locale e tenta la revoca Google. Cambiando account verificare anche le autorizzazioni del vecchio account.
 
-1. Verificare che il tag NEXT_PUBLIC_GA_ID corrisponda allo stream web della proprietà GA4 e che il fuso orario della proprietà sia Europa/Roma.
-2. In Google Cloud abilitare Google Analytics Data API e creare un account di servizio dedicato. In Amministrazione GA4, Gestione accessi alla proprietà, aggiungere la sua email come Visualizzatore.
-3. Impostare nel gestore dei segreti del runtime Next.js GA4_PROPERTY_ID (ID numerico della proprietà), GA4_CLIENT_EMAIL (client_email) e GA4_PRIVATE_KEY (private_key PEM, anche con newline escaped). Non inserire la chiave nel repository, nel browser o in variabili pubbliche.
-4. Riavviare il runtime e verificare da una finestra privata che la API senza login risponda 401. Aprire un prodotto accettando Statistiche, aggiungerlo al carrello e controllare il tempo reale da una seconda sessione admin. Verificare in ambiente di test un pagamento Stripe e il ritorno alla pagina di conferma.
+## Runtime
 
-## Lightsail
+Il deploy deve applicare la modifica Prisma additiva AnalyticsGrant. Il JSON originale non viene salvato. Il client e il refresh token sono cifrati con AES-256-GCM. Il segreto di cifratura deriva via HKDF dal materiale locale GA4_PRIVATE_KEY già generato su Lightsail. Il certificato pubblico non serve per OAuth. Non caricarlo in IAM. Non ruotare il materiale locale senza pianificare una nuova autorizzazione. Proteggere separatamente i backup del database e del segreto in /etc/jacopopeca-ga4/runtime.env.
 
-Per jacopopeca.com usare la proprietà 562879876 e il servizio jacopo-analytics@jacopo-peca.iam.gserviceaccount.com. Il workflow ga4-lightsail.yml crea /etc/jacopopeca-ga4/runtime.env e public.pem sul server. L'override Docker Compose associa runtime.env al solo servizio app. Evitare duplicati in .env.production. Conservare l'override nei deploy e proteggere i backup.
+Il callback e le richieste POST richiedono la sessione admin. Il proxy deve inoltrare cookie, query string e Origin. Il flusso usa PKCE, state e un cookie cifrato di dieci minuti. Nessun URL di Google viene letto dal JSON. Il salvataggio richiede una lettura riuscita della proprietà. Il test locale usa risposte simulate.
 
-Registrare solo public.pem in Google IAM come chiave pubblica dell'account di servizio. Verificare l'impronta SHA-256 nel log del workflow. Il primo certificato scade il 22 dicembre 2027 alle 12:12 UTC. Prima della scadenza preparare una nuova coppia sul server, registrare il nuovo certificato, aggiornare i file e ricreare app. Verificare le statistiche prima di rimuovere la vecchia chiave da IAM. Rieseguire il workflow riutilizza la coppia esistente.
-
-Il deploy deve avvenire dopo la preparazione del certificato per caricare la configurazione. Il solo deploy non conferma che Google abbia concesso l'accesso.
+```sh
+node --conditions=react-server --require tsx/cjs scripts/test-analytics-oauth.mjs
+```
 
 ## Interpretazione
 
@@ -24,3 +24,4 @@ Il deploy deve avvenire dopo la preparazione del certificato per caricare la con
 - Gli incassi sommano il totale in euro degli ordini PAID e FULFILLED creati nel periodo. Non sono un estratto contabile. I pezzi sono raggruppati per nome.
 - La conversione divide le sessioni con purchase per le sessioni GA4. Gli eventi richiedono consenso. Purchase usa il numero ordine come transaction_id e gli articoli confermati da Stripe. Non inviare dati personali. Se il cliente non torna al sito la vendita resta nel database ma può mancare in GA4.
 - Le sessioni con aggiunte e acquisti non costituiscono una coorte di carrelli abbandonati. Le unità viste e acquistate possono riguardare sessioni diverse.
+
