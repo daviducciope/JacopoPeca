@@ -47,6 +47,20 @@ async function report(
   metrics: string[],
   options: object = {},
 ) {
+  // GA4 Realtime exposes page titles, while historical reports support paths.
+  const storefront = {
+    notExpression: {
+      filter: {
+        fieldName: live ? "unifiedScreenName" : "pagePath",
+        stringFilter: {
+          matchType: "FULL_REGEXP",
+          value: live ? "Dashboard Admin( .*|$)" : "/admin(/.*)?",
+          caseSensitive: false,
+        },
+      },
+    },
+  };
+  const existing = "dimensionFilter" in options && options.dimensionFilter;
   const token = await accessToken(ciphertext);
   const data = await post(
     "https://analyticsdata.googleapis.com/v1beta/properties/" +
@@ -63,6 +77,9 @@ async function report(
           }
         : {}),
       ...options,
+      dimensionFilter: existing
+        ? { andGroup: { expressions: [storefront, existing] } }
+        : storefront,
     }),
     token,
   );

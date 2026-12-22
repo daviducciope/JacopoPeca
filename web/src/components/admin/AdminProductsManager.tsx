@@ -1324,8 +1324,8 @@ export function AdminProductsManager({
             <div className="flex items-center gap-3">
               {success.productSlug && (
                 <Link
-                  href={`/product/${success.productSlug}`}
-                  target="_blank"
+                  href={`/product/${success.productSlug}#jp-preview`}
+                  target="_blank" rel="noopener noreferrer"
                   className="border border-emerald-300/40 bg-emerald-400/20 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-emerald-400/30"
                 >
                   Vedi nello Shop ↗
@@ -2819,8 +2819,8 @@ export function AdminProductsManager({
                             )}
 
                             <Link
-                              href={`/product/${product.slug}`}
-                              target="_blank"
+                              href={`/product/${product.slug}#jp-preview`}
+                              target="_blank" rel="noopener noreferrer"
                               className="border border-white/12 px-2 py-1.5 text-xs font-semibold text-white/55 transition hover:border-white/30 hover:text-white"
                               title="Apri scheda prodotto nello shop"
                             >
