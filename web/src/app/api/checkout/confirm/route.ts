@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
 import { isDatabaseConfigured } from "@/lib/prisma";
-import { recordStripeCheckoutSession } from "@/lib/stripe-order-sync";
+import { parseMetadataItems, recordStripeCheckoutSession } from "@/lib/stripe-order-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +31,9 @@ export async function POST(request: Request) {
       confirmed: session.payment_status === "paid" && Boolean(result.orderNumber),
       orderNumber: result.orderNumber,
       created: result.created,
+      items: session.payment_status === "paid" && result.orderNumber
+        ? parseMetadataItems(session.metadata).map(({ p, n, u, q }) => ({ productId: p, name: n, priceCents: u, qty: q }))
+        : [],
     });
   } catch (error) {
     console.error("Unable to confirm checkout session:", error);

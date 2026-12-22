@@ -1,5 +1,6 @@
 "use client";
 
+import { trackShop } from "@/lib/shop-events";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "@/components/StoreImage";
@@ -57,6 +58,7 @@ export default function CartPage() {
       throw new Error("Checkout temporaneamente non disponibile. Il carrello è conservato.");
     }
 
+    trackShop("begin_checkout", items);
     window.location.href = payload.url;
     return true;
   }

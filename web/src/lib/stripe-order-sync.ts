@@ -29,7 +29,7 @@ function splitName(name: string | null | undefined) {
   };
 }
 
-function parseMetadataItems(metadata: Stripe.Metadata | null | undefined): CheckoutMetadataItem[] {
+export function parseMetadataItems(metadata: Stripe.Metadata | null | undefined): CheckoutMetadataItem[] {
   const count = Number(metadata?.items_count ?? 0);
   const items: CheckoutMetadataItem[] = [];
 

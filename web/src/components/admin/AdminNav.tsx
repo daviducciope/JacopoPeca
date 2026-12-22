@@ -57,6 +57,7 @@ export function AdminNav({
           >
             📦 Ordini & Spedizioni
           </Link>
+          <Link href="/admin/statistiche" className={`px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] ${pathname.startsWith("/admin/statistiche") ? "bg-white text-black" : "border border-white/15 bg-white/5 text-white/75"}`}>Statistiche</Link>
           <Link href="/admin/email" className={`px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] ${pathname.startsWith("/admin/email") ? "bg-white text-black" : "border border-white/15 bg-white/5 text-white/75"}`}>Email & Newsletter</Link>
         </div>
 

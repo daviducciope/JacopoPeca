@@ -13,7 +13,7 @@ type GtagWindow = Window & { gtag?: (...args: unknown[]) => void };
 // Consent Mode v2: lo script viene caricato solo con consenso "Statistiche".
 const initScript = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
 gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
-gtag('js',new Date());gtag('config','${GA_ID}',{anonymize_ip:true});`;
+gtag('js',new Date());gtag('config','${GA_ID}',{anonymize_ip:true});window.dispatchEvent(new Event('jp-ga-ready'));`;
 
 export default function GoogleAnalytics() {
   const { hydrated, preferences } = useCookieConsent();

@@ -1,5 +1,6 @@
 "use client";
 
+import { trackShop } from "@/lib/shop-events";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -25,6 +26,7 @@ function CheckoutSuccessContent() {
       .then((data) => {
         if (data?.confirmed && data?.orderNumber) {
           setConfirmed(true);
+          trackShop("purchase", data.items, data.orderNumber);
           clearCart();
           setOrderNumber(data.orderNumber);
         }

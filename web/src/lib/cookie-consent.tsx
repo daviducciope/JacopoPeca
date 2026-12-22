@@ -45,7 +45,7 @@ type CookieConsentContextValue = {
 
 const CookieConsentContext = createContext<CookieConsentContextValue | null>(null);
 
-function readStoredPreferences(): CookiePreferences | null {
+export function readStoredPreferences(): CookiePreferences | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(COOKIE_CONSENT_KEY);
